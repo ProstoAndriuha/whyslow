@@ -96,9 +96,10 @@ whyslow -d 5s --no-ebpf
 
 ---
 
-## Building from Source
+## Building from Source & Roadmap
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for both the fast stable-Rust dev workflow (`cargo test`) and the full eBPF + static `musl` build instructions.
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for both the fast stable-Rust dev workflow (`cargo test`) and the full eBPF + static `musl` build instructions.
+- See [ROADMAP.md](ROADMAP.md) and open [`good first issue`](https://github.com/ProstoAndriuha/whyslow/labels/good%20first%20issue) tasks if you'd like to contribute a new diagnostic rule or collector.
 
 ## Security & Safety
 
