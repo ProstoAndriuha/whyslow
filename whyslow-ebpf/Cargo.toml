@@ -1,0 +1,23 @@
+[package]
+name = "whyslow-ebpf"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+aya-ebpf = "0.3"
+whyslow-common = { path = "../whyslow-common" }
+
+[[bin]]
+name = "whyslow-ebpf"
+path = "src/main.rs"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+lto = true
+opt-level = 3
+debug = 2

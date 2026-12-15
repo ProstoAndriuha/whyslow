@@ -1,0 +1,18 @@
+[package]
+name = "whyslow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "One-shot eBPF & Linux kernel performance doctor — find why your VPS or server is slow in 10 seconds"
+keywords = ["ebpf", "linux", "performance", "diagnostics", "cli"]
+categories = ["command-line-utilities", "development-tools::profiling"]
+
+[dependencies]
+aya = "0.16"
+clap = { version = "4.5", features = ["derive", "env"] }
+libc = "0.2"
+owo-colors = "4.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+whyslow-common = { path = "../whyslow-common", features = ["user"] }

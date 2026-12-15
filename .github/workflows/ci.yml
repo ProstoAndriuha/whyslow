@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Unit tests
+        run: cargo test --workspace
+
+  ebpf-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - name: Install prebuilt bpf-linker
+        run: |
+          curl -fsSL https://github.com/aya-rs/bpf-linker/releases/latest/download/bpf-linker-x86_64-unknown-linux-musl.tar.zst -o /tmp/bpf-linker.tar.zst
+          tar --zstd -xf /tmp/bpf-linker.tar.zst -C /usr/local/bin
+          chmod +x /usr/local/bin/bpf-linker
+      - name: Build eBPF probes
+        working-directory: whyslow-ebpf
+        run: cargo build --target bpfel-unknown-none -Z build-std=core --release
+      - name: Build static musl binary with embedded eBPF
+        run: |
+          rustup target add x86_64-unknown-linux-musl --toolchain stable
+          cargo +stable build --release --target x86_64-unknown-linux-musl

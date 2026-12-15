@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Install prebuilt bpf-linker
+        run: |
+          curl -fsSL https://github.com/aya-rs/bpf-linker/releases/latest/download/bpf-linker-x86_64-unknown-linux-musl.tar.zst -o /tmp/bpf-linker.tar.zst
+          tar --zstd -xf /tmp/bpf-linker.tar.zst -C /usr/local/bin
+          chmod +x /usr/local/bin/bpf-linker
+
+      - name: Compile eBPF kernel probes
+        working-directory: whyslow-ebpf
+        run: RUSTUP_TOOLCHAIN=nightly cargo build --target bpfel-unknown-none -Z build-std=core --release
+
+      - name: Build static x86_64 musl binary
+        run: cargo +stable build --release --target x86_64-unknown-linux-musl
+
+      - name: Package release archive & checksums
+        run: |
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-musl/release/whyslow dist/whyslow
+          tar -czf dist/whyslow-x86_64-unknown-linux-musl.tar.gz -C dist whyslow
+          rm dist/whyslow
+          cd dist && sha256sum *.tar.gz > SHA256SUMS
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/whyslow-x86_64-unknown-linux-musl.tar.gz
+            dist/SHA256SUMS
