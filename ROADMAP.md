@@ -16,7 +16,10 @@ This document outlines the planned direction for **`whyslow`**. Community feedba
 - [ ] **eBPF `oom:mark_victim` tracepoint** for real-time, container-attributed OOM detection without `dmesg`
 - [ ] **Kubernetes pod name resolution** (CRI/containerd cgroup parsing alongside Docker)
 
-## v0.3.0 — Before/After Verification & Continuous Triage
+## v0.3.0 — Cross-Platform, Remote SSH & Before/After Verification
+- [ ] **Remote SSH mode (`whyslow --ssh user@host`)** — run `whyslow` from macOS, Windows, or Linux to diagnose any remote Linux VPS with full eBPF and render the HTML/terminal report locally
+- [ ] **Native macOS support (Apple Silicon & Intel)** — local diagnostics via Mach/sysctl/IOKit (CPU, Memory Pressure, swap thrashing, thermal throttling, disk, TCP)
+- [ ] **Native Windows support (`x86_64`)** — local diagnostics via Win32/PDH Performance Counters (CPU, RAM/pagefile, PhysicalDisk queue & latency, TCP retransmits)
 - [ ] **`whyslow diff before.json after.json`** — compare two snapshots before and after a tuning/code change to verify the fix
 - [ ] **Off-CPU / mutex contention probe** (`sched_switch` blocked state attribution)
 - [ ] **DNS over TCP & `systemd-resolved` / `getaddrinfo` uprobe** fallback for non-UDP/53 resolvers
