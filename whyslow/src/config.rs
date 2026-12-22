@@ -47,6 +47,10 @@ pub struct Cli {
     #[arg(long = "no-color")]
     pub no_color: bool,
 
+    /// Show non-empty latency histograms in the terminal report
+    #[arg(long)]
+    pub hist: bool,
+
     /// Exit with non-zero status code if findings reach this severity (useful in CI / alerts)
     #[arg(long = "fail-on", value_enum, default_value_t = FailOn::None)]
     pub fail_on: FailOn,
@@ -89,6 +93,13 @@ pub fn parse_duration(input: &str) -> Result<Duration, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn histograms_are_opt_in() {
+        assert!(!Cli::try_parse_from(["whyslow"]).unwrap().hist);
+        let cli = Cli::try_parse_from(["whyslow", "--hist", "--no-color"]).unwrap();
+        assert!(cli.hist && cli.no_color);
+    }
 
     #[test]
     fn parses_durations() {

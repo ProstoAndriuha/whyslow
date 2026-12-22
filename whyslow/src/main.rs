@@ -66,7 +66,7 @@ fn main() -> ExitCode {
     } else {
         print!(
             "{}",
-            report::terminal::render_terminal(&diagnosis, cli.no_color)
+            report::terminal::render_terminal(&diagnosis, cli.no_color, cli.hist)
         );
     }
 
