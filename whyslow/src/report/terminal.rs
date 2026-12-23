@@ -1,8 +1,9 @@
 use owo_colors::OwoColorize;
+use whyslow_common::HIST_BUCKETS;
 
-use crate::model::{format_us, DiagnosisReport, Severity};
+use crate::model::{format_us, DiagnosisReport, LatencyHistogram, Severity};
 
-pub fn render_terminal(report: &DiagnosisReport, no_color: bool) -> String {
+pub fn render_terminal(report: &DiagnosisReport, no_color: bool, hist: bool) -> String {
     let mut out = String::new();
     let h = &report.snapshot.host;
     let c = &report.snapshot.cpu;
@@ -138,9 +139,46 @@ pub fn render_terminal(report: &DiagnosisReport, no_color: bool) -> String {
             format_us(ebpf.dns_hist.p95_us),
             ebpf.dns_hist.count
         ));
+        if hist {
+            append_histogram(&mut out, "runq", &ebpf.runq_hist, no_color);
+            append_histogram(&mut out, "bio", &ebpf.bio_hist, no_color);
+            append_histogram(&mut out, "dns", &ebpf.dns_hist, no_color);
+        }
     }
     out.push('\n');
     out
+}
+
+fn bucket_range(index: usize) -> String {
+    if index == 0 {
+        return "<1µs".to_string();
+    }
+    let lower = format_us(1 << (index - 1));
+    if index == HIST_BUCKETS - 1 {
+        format!(">={lower}")
+    } else {
+        format!("{lower}..{}", format_us(1 << index))
+    }
+}
+
+fn append_histogram(out: &mut String, name: &str, hist: &LatencyHistogram, no_color: bool) {
+    const BAR_WIDTH: u128 = 24;
+    let buckets = hist.buckets.iter().take(HIST_BUCKETS);
+    let peak = buckets.clone().copied().max().unwrap_or(0);
+    if peak == 0 {
+        return;
+    }
+    out.push_str(&format!("  {name} latency:\n"));
+    for (index, &count) in buckets.enumerate() {
+        if count == 0 {
+            continue;
+        }
+        // Round up so even the smallest non-empty bucket remains visible.
+        let width = (u128::from(count) * BAR_WIDTH).div_ceil(u128::from(peak)) as usize;
+        let bar = paint(&"#".repeat(width), Color::Cyan, no_color);
+        let range = bucket_range(index);
+        out.push_str(&format!("    {range:>16} {count:>8} |{bar}\n"));
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -164,5 +202,69 @@ fn paint(text: &str, color: Color, no_color: bool) -> String {
         Color::Cyan => format!("{}", text.cyan()),
         Color::Bold => format!("{}", text.bold()),
         Color::Dim => format!("{}", text.dimmed()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::TelemetrySnapshot;
+
+    fn empty_report() -> DiagnosisReport {
+        let mut snapshot = TelemetrySnapshot::default();
+        snapshot.ebpf.active = true;
+        DiagnosisReport {
+            snapshot,
+            findings: vec![],
+        }
+    }
+
+    #[test]
+    fn histogram_ranges_include_open_ends() {
+        assert_eq!(bucket_range(0), "<1µs");
+        assert_eq!(bucket_range(1), "1µs..2µs");
+        assert_eq!(bucket_range(10), "512µs..1.0ms");
+        assert_eq!(bucket_range(11), "1.0ms..2.0ms");
+        assert_eq!(bucket_range(HIST_BUCKETS - 1), ">=4.19s");
+    }
+
+    #[test]
+    fn empty_histograms_leave_the_summary_unchanged() {
+        let mut report = empty_report();
+        report.snapshot.ebpf.runq_hist = LatencyHistogram::from_buckets(vec![]);
+        let summary = render_terminal(&report, true, false);
+        assert_eq!(render_terminal(&report, true, true), summary);
+    }
+
+    #[test]
+    fn histograms_show_only_populated_buckets_with_proportional_bars() {
+        let mut report = empty_report();
+        let mut buckets = vec![0; HIST_BUCKETS];
+        buckets[11] = 2;
+        buckets[12] = 4;
+        report.snapshot.ebpf.runq_hist = LatencyHistogram::from_buckets(buckets);
+
+        assert!(!render_terminal(&report, true, false).contains("runq latency:"));
+        let plain = render_terminal(&report, true, true);
+        assert!(!plain.contains('\x1b'));
+        let (_, rows) = plain.split_once("runq latency:\n").unwrap();
+        assert_eq!(
+            rows.split_whitespace().collect::<Vec<_>>(),
+            [
+                "1.0ms..2.0ms",
+                "2",
+                "|############",
+                "2.0ms..4.1ms",
+                "4",
+                "|########################",
+            ]
+        );
+
+        report.snapshot.ebpf.bio_hist = LatencyHistogram::from_buckets(vec![1]);
+        report.snapshot.ebpf.dns_hist = LatencyHistogram::from_buckets(vec![0, 1]);
+        let colored = render_terminal(&report, false, true);
+        assert!(colored.contains("bio latency:"));
+        assert!(colored.contains("dns latency:"));
+        assert!(colored.contains("|\x1b["));
     }
 }
